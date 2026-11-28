@@ -3,6 +3,7 @@ import json
 import math
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -182,6 +183,9 @@ div[class*="st-key-card-"] {{
 .misi-steps {{ margin: 10px 0 0 0; padding-left: 20px; color: #FFFFFF; font-size: 13px; line-height: 1.65; }}
 .misi-steps li {{ margin-bottom: 4px; }}
 .misi-steps b {{ color: #FDE68A; }}
+/* Selama aplikasi memproses klik, layar dikunci: klik/ketukan susulan tidak masuk */
+div[data-testid="stApp"][data-test-script-state="running"] [data-testid="stMain"],
+div[data-testid="stApp"][data-test-script-state="running"] section.main {{ pointer-events: none; }}
 .welcome-box {{
     background: #EFF6FF;
     border: 1px solid #93C5FD;
@@ -824,25 +828,33 @@ KOLOM_HASIL = [
 ]
 
 
+def _post_apps_url(apps_url, payload):
+    """Kirim ke Apps Script (jalan di thread latar; coba ulang sekali bila gagal)."""
+    for _ in range(2):
+        try:
+            req = urllib.request.Request(
+                apps_url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if 200 <= resp.status < 300:
+                    return
+        except (urllib.error.URLError, TimeoutError, ValueError):
+            time.sleep(1)
+
+
 def _kirim_ke_apps_url(payload):
-    """Kirim payload ke APPS_URL di st.secrets jika tersedia."""
+    """Jadwalkan pengiriman ke APPS_URL (st.secrets) di thread latar, supaya layar tidak menunggu."""
     try:
         apps_url = st.secrets.get("APPS_URL", "").strip()
     except Exception:
         apps_url = ""
     if not apps_url:
         return False
-    try:
-        req = urllib.request.Request(
-            apps_url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            return 200 <= resp.status < 300
-    except (urllib.error.URLError, TimeoutError, ValueError):
-        return False
+    threading.Thread(target=_post_apps_url, args=(apps_url, dict(payload)), daemon=True).start()
+    return True
 
 
 def simpan_hasil(data):
@@ -857,8 +869,7 @@ def simpan_hasil(data):
         )
     except OSError:
         pass
-    terkirim = _kirim_ke_apps_url(row)
-    st.session_state["last_sheet_sync"] = terkirim
+    st.session_state["last_sheet_sync"] = _kirim_ke_apps_url(row)
 
 
 # Inisialisasi sesi
