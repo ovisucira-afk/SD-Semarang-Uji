@@ -1,0 +1,32 @@
+﻿aksi,sid,skor_sus,SUS_1,SUS_2,SUS_3,SUS_4,SUS_5,SUS_6,SUS_7,SUS_8,SUS_9,SUS_10
+SUS,R01,50.0,3,3,3,3,1,1,1,1,1,1
+misi,12,A,20,Laki-laki,Belum pernah,M1,berhasil,35.6,0,,,,,,,,,,,,
+misi,12,A,20,Laki-laki,Belum pernah,M2,berhasil,6.8,3,,,,,,,,,,,,
+misi,1,a,20,Laki-laki,Belum pernah,M1,berhasil,19.0,2,,,,,,,,,,,,
+misi,1,a,20,Laki-laki,Belum pernah,M2,berhasil,55.3,0,,,,,,,,,,,,
+misi,1,a,20,Laki-laki,Belum pernah,M3,berhasil,32.9,3,1.422,,,,,,,,,,,
+SUS,1,a,20,Laki-laki,Belum pernah,,,,,,3,3,3,3,3,3,3,3,3,3,50.0
+misi,f,a,20,Laki-laki,Belum pernah,M1,berhasil,35.5,2,,,,,,,,,,,,
+misi,aku-1795856411,aku,halo,M1,berhasil,9.5,1,,,,,,,,,,,,
+misi,aku-1795856411,aku,halo,M2,berhasil,19.1,0,,,,,,,,,,,,
+misi,aku-1795856411,aku,halo,M3,berhasil,60.0,4,1.422,,,,,,,,,,,
+SUS,aku-1795856411,aku,halo,,,,,,3,3,3,1,1,1,1,1,1,1,55.0
+misi,1-1795856767,1,s,M1,berhasil,6.8,0,Tembalang,,,,,,,,,,,
+misi,1-1795856767,1,s,M2,menyerah,46.1,0,Menyerah,,,,,,,,,,,
+misi,1-1795857132,1,a,M1,berhasil,5.4,0,Tembalang,,,,,,,,,,,
+misi,1-1795857132,1,a,M2,berhasil,12.2,1,Genuk,,,,,,,,,,,
+misi,1-1795857132,1,a,M3,berhasil,9.5,1,1.422,,,,,,,,,,,
+SUS,1-1795857132,1,a,,,,,,1,1,1,1,1,1,1,1,1,1,50.0
+misi,1-1795857395,1,a,M1,berhasil,6.1,0,Tembalang,,,,,,,,,,,
+misi,1-1795857395,1,a,M2,menyerah,22.3,0,Menyerah,,,,,,,,,,,
+misi,1-1795857395,1,a,M3,berhasil,3.1,0,2025/2026,,,,,,,,,,,
+SUS,1-1795857395,1,a,,,,,,3,1,1,1,1,1,1,1,1,3,50.0
+misi,2-1795857479,2,a,M1,berhasil,4.2,0,Tembalang,,,,,,,,,,,
+misi,1-1795857992,1,a,M1,berhasil,6.8,0,Tembalang,,,,,,,,,,,
+misi,1-1795857992,1,a,M2,menyerah,36.7,0,Menyerah,,,,,,,,,,,
+misi,1-1795857992,1,a,M3,berhasil,3.8,0,2025/2026,,,,,,,,,,,
+SUS,1-1795857992,1,a,,,,,,1,1,1,1,1,1,1,1,1,1,50.0
+misi,1-1795858181,1,a,M1,berhasil,11.4,0,Tembalang,,,,,,,,,,,
+misi,1-1795858181,1,a,M2,berhasil,12.7,0,Genuk,,,,,,,,,,,
+misi,1-1795858181,1,a,M3,berhasil,9.2,0,2025/2026,,,,,,,,,,,
+SUS,1-1795858181,1,a,,,,,,1,1,1,1,1,1,1,1,1,1,50.0
