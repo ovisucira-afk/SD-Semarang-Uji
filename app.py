@@ -11,7 +11,6 @@ import plotly.graph_objects as go
 import streamlit as st
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-# Cari file dataset di folder app.py (tahan terhadap nama "... (1).xlsx" hasil download ulang)
 _cari = sorted(glob.glob(os.path.join(BASE_DIR, "Dataset_Persebaran_SD_Semarang_Revisi*.xlsx")))
 DATA_PATH = _cari[0] if _cari else os.path.join(BASE_DIR, "Dataset_Persebaran_SD_Semarang_Revisi.xlsx")
 GEO_PATH = os.path.join(BASE_DIR, "semarang_kecamatan.geojson")
@@ -48,7 +47,6 @@ C_REDUP = "#6B6B6B"
 C_GARIS = "#E6E6E6"
 STATUS_COLOR = {"Kurang": C_KURANG, "Normal": C_NORMAL, "Padat": C_PADAT}
 STATUS_HURUF = {"Kurang": "K", "Normal": "N", "Padat": "P"}
-# (warna terang, warna pekat): pekat = nilai K1 makin ekstrem di dalam statusnya
 STATUS_SKALA = {
     "Kurang": ("#F3E4BE", "#A87414"),
     "Normal": ("#D9EADF", "#1F6B4A"),
@@ -57,6 +55,7 @@ STATUS_SKALA = {
 COL_K1 = "K1_Rata_Murid_per_Sekolah"
 C_NEGERI = "#1F3A5F"
 C_SWASTA = "#B85C00"
+
 
 def _is_mobile():
     """Deteksi HP dari User-Agent (Streamlit >= 1.37); jika tidak tersedia dianggap desktop."""
@@ -80,59 +79,54 @@ st.markdown(
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 .stApp {{ background: #FFFFFF; font-family: 'Inter', sans-serif; color: {C_TEKS}; }}
-.block-container {{ padding-top: 1.6rem; padding-bottom: 2rem; max-width: 1440px; }}
+.block-container {{ padding-top: 1.4rem; padding-bottom: 2rem; max-width: 1440px; }}
 header[data-testid="stHeader"] {{ background: transparent; }}
 #MainMenu, footer {{ visibility: hidden; }}
 .crumb {{ font-size: 11px; letter-spacing: .06em; color: {C_REDUP}; font-weight: 500; text-transform: uppercase; }}
-.page-title {{ font-size: 30px; font-weight: 700; line-height: 1.15; margin: 6px 0 4px 0; }}
+.page-title {{ font-size: 28px; font-weight: 700; line-height: 1.15; margin: 4px 0 4px 0; }}
 .page-sub {{ font-size: 13px; color: {C_REDUP}; }}
-div[data-testid="stSelectbox"] label p {{ font-size: 12px; color: {C_REDUP}; }}
-.kpi-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }}
-.kpi {{ border: 1px solid {C_GARIS}; border-radius: 12px; padding: 16px 20px; background: #fff; height: 118px; }}
+div[data-testid="stSelectbox"] label p {{ font-size: 12px; color: {C_REDUP}; margin-bottom: 2px; }}
+div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {{ font-size: 13px; }}
+.kpi-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; }}
+.kpi {{ border: 1px solid {C_GARIS}; border-radius: 12px; padding: 15px 18px; background: #fff; min-height: 116px; height: auto; display: flex; flex-direction: column; justify-content: space-between; }}
 .kpi-label {{ font-size: 13px; color: {C_REDUP}; }}
-.kpi-value {{ font-size: 32px; font-weight: 600; line-height: 1.2; margin: 4px 0 6px 0; }}
+.kpi-value {{ font-size: 30px; font-weight: 600; line-height: 1.2; margin: 4px 0; }}
 .kpi-unit {{ font-size: 14px; font-weight: 400; color: {C_REDUP}; margin-left: 6px; }}
-.kpi-sub {{ font-size: 12px; color: {C_REDUP}; }}
-.dot {{ display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }}
-.kpi-status span {{ margin-right: 14px; font-size: 12px; font-weight: 500; }}
+.kpi-sub {{ font-size: 12px; color: {C_REDUP}; line-height: 1.4; }}
+.dot {{ display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }}
+.kpi-status {{ display: flex; flex-wrap: wrap; gap: 6px 10px; }}
+.kpi-status span {{ font-size: 12px; font-weight: 500; white-space: nowrap; }}
 div[data-testid="stVerticalBlockBorderWrapper"] {{ border-color: {C_GARIS}; border-radius: 12px; }}
-.card-title {{ font-size: 17px; font-weight: 600; margin: 0; }}
+.card-title {{ font-size: 16px; font-weight: 600; margin: 0; }}
 .card-sub {{ font-size: 12px; color: {C_REDUP}; margin: 2px 0 10px 0; }}
 .card-foot {{ display: flex; justify-content: space-between; border-top: 1px solid #EEEEEE; margin-top: 6px; padding-top: 8px; font-size: 11px; color: {C_REDUP}; }}
 .card-foot .merah {{ color: {C_MERAH}; }}
-.legend-peta {{ display: flex; gap: 22px; margin: 0 0 4px 0; flex-wrap: wrap; }}
-.legend-item {{ min-width: 120px; }}
+.legend-peta {{ display: flex; gap: 20px; margin: 0 0 4px 0; flex-wrap: wrap; }}
+.legend-item {{ min-width: 110px; }}
 .legend-item .lab {{ font-size: 12px; font-weight: 500; }}
 .legend-bar {{ height: 4px; border-radius: 2px; margin-top: 3px; }}
 .legend-tren {{ display: flex; gap: 20px; font-size: 12px; font-weight: 500; margin-bottom: 2px; }}
-.tip {{ border: 1px solid {C_GARIS}; border-radius: 12px; padding: 14px 18px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.05); }}
-.tip-eyebrow {{ font-size: 10px; letter-spacing: .06em; color: {C_REDUP}; text-transform: uppercase; font-weight: 500; }}
-.tip-title {{ font-size: 18px; font-weight: 600; margin: 4px 0 8px 0; }}
-.pill {{ display: inline-block; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 999px; margin-bottom: 10px; }}
-.tip-row {{ display: flex; justify-content: space-between; font-size: 13px; color: {C_REDUP}; padding: 4px 0; }}
-.tip-row b {{ color: {C_TEKS}; font-weight: 600; }}
-.tip-total {{ display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; border-top: 1px solid #EEEEEE; margin-top: 6px; padding-top: 8px; }}
-.tip-hint {{ font-size: 12px; color: {C_REDUP}; border: 1px dashed {C_GARIS}; border-radius: 12px; padding: 14px 18px; }}
-.strip {{ display: flex; align-items: center; gap: 28px; flex-wrap: wrap; border: 1px solid {C_GARIS}; border-radius: 12px; padding: 10px 16px; margin-top: 6px; }}
+.strip {{ display: flex; align-items: center; gap: 24px; flex-wrap: wrap; border: 1px solid {C_GARIS}; border-radius: 12px; padding: 10px 16px; margin-top: 6px; }}
 .strip-head {{ display: flex; align-items: center; gap: 10px; }}
 .strip-title {{ font-size: 15px; font-weight: 600; }}
+.pill {{ display: inline-block; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 999px; }}
 .strip .pill {{ margin-bottom: 0; }}
 .strip-item {{ display: flex; flex-direction: column; font-size: 11px; color: {C_REDUP}; }}
 .strip-item b {{ font-size: 15px; font-weight: 600; }}
 .foot {{ display: flex; justify-content: space-between; gap: 24px; font-size: 11px; color: {C_REDUP}; margin-top: 14px; }}
-@media (max-width: 900px) {{
-  .kpi-grid {{ grid-template-columns: repeat(2, 1fr); gap: .6rem; }}
+@media (max-width: 1050px) {{
+  .kpi-grid {{ grid-template-columns: repeat(2, 1fr); gap: .7rem; }}
 }}
 @media (max-width: 640px) {{
   .block-container {{ padding: 1rem .75rem 1.5rem .75rem; }}
   .page-title {{ font-size: 22px; }}
   .page-sub {{ font-size: 12px; }}
-  .kpi {{ height: auto; min-height: 96px; padding: 12px 14px; }}
+  .kpi {{ min-height: 96px; padding: 12px 14px; }}
   .kpi-label {{ font-size: 12px; }}
   .kpi-value {{ font-size: 24px; margin: 2px 0 4px 0; }}
   .kpi-unit {{ font-size: 12px; }}
-  .kpi-sub {{ font-size: 11px; line-height: 1.5; }}
-  .kpi-status span {{ display: inline-block; margin-right: 8px; font-size: 11px; }}
+  .kpi-sub {{ font-size: 11px; }}
+  .kpi-status span {{ font-size: 11px; }}
   .card-title {{ font-size: 15px; }}
   .card-foot {{ flex-direction: column; gap: 2px; }}
   .legend-peta {{ gap: 12px; }}
@@ -140,7 +134,6 @@ div[data-testid="stVerticalBlockBorderWrapper"] {{ border-color: {C_GARIS}; bord
   .strip {{ gap: 12px 18px; }}
   .strip-head {{ width: 100%; }}
   .foot {{ flex-direction: column; gap: 4px; }}
-  /* tiga dropdown filter sejajar satu baris */
   div[data-testid="stHorizontalBlock"]:has(div[data-testid="stSelectbox"]) {{ flex-wrap: wrap; gap: .5rem; }}
   div[data-testid="stHorizontalBlock"]:has(div[data-testid="stSelectbox"]) > div:first-child {{ flex: 1 1 100% !important; min-width: 100% !important; }}
   div[data-testid="stHorizontalBlock"]:has(div[data-testid="stSelectbox"]) > div:not(:first-child) {{ flex: 1 1 28% !important; min-width: 28% !important; }}
@@ -300,9 +293,6 @@ def _rgb(c, alpha=1.0):
 
 
 def _intensitas(d):
-    """Skala 0-1 per kecamatan: makin besar = nilai K1 makin ekstrem di dalam statusnya.
-    Kurang: makin kecil makin pekat. Padat: makin besar makin pekat.
-    Normal: makin jauh dari tengah rentang Normal makin pekat."""
     hasil = pd.Series(0.5, index=d.index)
     for st_, g in d.groupby(COL_STATUS):
         v = g[COL_K1]
@@ -324,7 +314,6 @@ def _singkat(nama):
 
 
 def _pilih_dari_bar(key):
-    """Klik batang pada grafik rasio/prioritas: set dropdown Kecamatan (klik lagi = batal pilih)."""
     sel = st.session_state.get(key) or {}
     pts = (sel.get("selection") or {}).get("points", [])
     nama = pts[0].get("y") if pts else None
@@ -332,7 +321,6 @@ def _pilih_dari_bar(key):
 
 
 def _pilih_dari_peta():
-    """Callback klik peta: set dropdown Kecamatan (klik lagi pada yang sama = batal pilih)."""
     sel = st.session_state.get("peta_pilih")
     pts = (sel or {}).get("selection", {}).get("points", []) if sel else []
     if not pts:
@@ -355,7 +343,7 @@ def render_peta(d_tahun, d_status, sorot):
 
     warna, label_pts = [], []
     luas_urut = sorted(v[2] for v in titik.values())
-    ambang_luas = luas_urut[len(luas_urut) // 2]  # kecamatan di atas median luas diberi nama
+    ambang_luas = luas_urut[len(luas_urut) // 2]
     for _, r in d.iterrows():
         terang, pekat = STATUS_SKALA[r[COL_STATUS]]
         c = _campur(terang, pekat, r["_int"])
@@ -366,7 +354,7 @@ def render_peta(d_tahun, d_status, sorot):
         huruf = STATUS_HURUF[r[COL_STATUS]]
         gelap = (r["_int"] > 0.45 and r[COL_STATUS] != "Kurang") or (r[COL_STATUS] == "Kurang" and r["_int"] > 0.75)
         wt = _rgb((255, 255, 255) if gelap else (31, 31, 31), 1.0 if aktif else 0.45)
-        if luas >= ambang_luas:  # kecamatan besar: nama di atas, huruf status di bawah (teks peta tak mendukung baris baru)
+        if luas >= ambang_luas:
             label_pts.append((lx, ly + 0.0065, _singkat(r[COL_KEC]), wt, 9))
             label_pts.append((lx, ly - 0.0055, huruf, wt, 12))
         else:
@@ -374,7 +362,6 @@ def render_peta(d_tahun, d_status, sorot):
 
     n = len(d)
     skala = [[i / (n - 1), warna[i]] for i in range(n)]
-    # Plotly butuh stop yang tidak turun; stop sama persis dengan z = indeks, jadi tiap area punya warna sendiri
     custom = d[[COL_KEC, COL_STATUS, COL_K1, "sekolah", "guru", "murid", COL_RASIO]].values
 
     fig = go.Figure()
@@ -400,7 +387,7 @@ def render_peta(d_tahun, d_status, sorot):
             ),
         )
     )
-    if sorot is not None:  # garis tebal pada kecamatan terpilih
+    if sorot is not None:
         kunci_sorot = d.loc[d[COL_KEC] == sorot, COL_KUNCI]
         fig.add_trace(
             go.Choroplethmap(
@@ -413,7 +400,6 @@ def render_peta(d_tahun, d_status, sorot):
                 hoverinfo="skip",
             )
         )
-    # Scattermap tidak mendukung warna/ukuran teks per titik: satu trace per kombinasi
     for warna_teks, ukuran in dict.fromkeys((p[3], p[4]) for p in label_pts):
         pts = [p for p in label_pts if p[3] == warna_teks and p[4] == ukuran]
         fig.add_trace(
@@ -426,7 +412,6 @@ def render_peta(d_tahun, d_status, sorot):
                 hoverinfo="skip",
             )
         )
-    # Basemap putih (tanpa tile/token/CDN); pusat dan zoom dihitung dari batas GeoJSON
     lons = [x for ft in geo["features"] for ring in ft["geometry"]["coordinates"] for x, _ in ring]
     lats = [y for ft in geo["features"] for ring in ft["geometry"]["coordinates"] for _, y in ring]
     pusat = dict(lon=(min(lons) + max(lons)) / 2, lat=(min(lats) + max(lats)) / 2)
@@ -434,14 +419,13 @@ def render_peta(d_tahun, d_status, sorot):
         math.log2(360 * (330 if MOBILE else 620) / (512 * (max(lons) - min(lons)))),
         math.log2(360 * (340 if MOBILE else 420) / (512 * (max(lats) - min(lats)) * 1.02)),
     ) - 0.05
-    base_layout(fig, 360 if MOBILE else 440)
+    base_layout(fig, 350 if MOBILE else 410)
     fig.update_layout(
         map=dict(style="white-bg", center=pusat, zoom=zoom),
         margin=dict(l=0, r=0, t=6, b=0),
         clickmode="event+select",
     )
 
-    # Legenda: gradasi terang ke pekat per status (jumlah kecamatan mengikuti tahun terpilih)
     hitung = d[COL_STATUS].value_counts()
     legenda = "".join(
         f'<div class="legend-item"><div class="lab" style="color:{STATUS_COLOR[s]}">'
@@ -459,7 +443,7 @@ def render_peta(d_tahun, d_status, sorot):
         selection_mode="points",
         key="peta_pilih",
     )
-    if sorot is not None:  # rincian kecamatan terpilih: satu baris di bawah peta
+    if sorot is not None:
         r = d[d[COL_KEC] == sorot].iloc[0]
         warna_s = STATUS_COLOR[r[COL_STATUS]]
         terang = STATUS_SKALA[r[COL_STATUS]][0]
@@ -487,7 +471,6 @@ def render_peta(d_tahun, d_status, sorot):
 
 
 def _tick_ribuan(ymax):
-    """Tick sumbu-y yang rapi dengan satuan 'rb'."""
     langkah = next((k for k in [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000] if ymax / k <= 5), 50000)
     vals = list(range(0, int(ymax) + langkah, langkah))
 
@@ -500,7 +483,7 @@ def _tick_ribuan(ymax):
 def render_tren(df_all, kecamatan, tahun=None):
     d = df_all if kecamatan in (None, "Semua kecamatan") else df_all[df_all[COL_KEC] == kecamatan]
     t = d.groupby(COL_TAHUN)[["murid_negeri", "murid_swasta", "murid"]].sum().reset_index().sort_values(COL_TAHUN)
-    x = [s[:5] + s[7:] if re.fullmatch(r"\d{4}/\d{4}", s) else s for s in t[COL_TAHUN]]  # 2022/2023 -> 2022/23
+    x = [s[:5] + s[7:] if re.fullmatch(r"\d{4}/\d{4}", s) else s for s in t[COL_TAHUN]]
     ukuran = [10 if th == tahun else 7 for th in t[COL_TAHUN]]
 
     fig = go.Figure()
@@ -508,7 +491,7 @@ def render_tren(df_all, kecamatan, tahun=None):
         ("murid_negeri", "Negeri", C_NEGERI, "circle-open"),
         ("murid_swasta", "Swasta", C_SWASTA, "square-open"),
     ]:
-        teks = [fmt_int(v) for v in t[kol]]  # nilai tiap titik tampil langsung, tanpa perlu hover
+        teks = [fmt_int(v) for v in t[kol]]
         fig.add_trace(
             go.Scatter(
                 x=x,
@@ -545,10 +528,8 @@ def render_tren(df_all, kecamatan, tahun=None):
         f'<span style="color:{C_SWASTA}">□ Swasta</span></div>',
         unsafe_allow_html=True,
     )
-    # staticPlot: grafik tren tidak bisa diketuk/digeser, jadi tidak ada tooltip yang muncul-hilang di HP
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "staticPlot": True})
 
-    # Footer: total tahun terpilih + perubahan sejak tahun pertama
     baris = t[t[COL_TAHUN] == tahun].iloc[0] if tahun in set(t[COL_TAHUN]) else t.iloc[-1]
     pertama = t.iloc[0]
 
@@ -577,7 +558,6 @@ kec_opsi = sorted(df[COL_KEC].unique())
 
 
 # ---------------------------------------------------------------- MODE MISI (uji kinerja)
-# Aktif bila link berisi ?misi=M1&sid=<id>. Tanpa parameter itu, dashboard tampil normal.
 TAHUN_MISI = "2025/2026"
 MISI_DEF = {
     "M1": dict(
@@ -629,7 +609,6 @@ def _kirim_misi(hasil, jawaban=""):
 if MISI in MISI_DEF:
     m = MISI_DEF[MISI]
     st.session_state.setdefault("t0", time.time())
-    # jejak interaksi: bandingkan nilai filter sekarang dengan snapshot run sebelumnya
     jejak = st.session_state.setdefault("jejak", [])
     for k_ in ("tahun", "status", "kec"):
         sebelum = st.session_state.get("_prev", {}).get(k_)
@@ -658,7 +637,7 @@ if MISI in MISI_DEF:
     jawaban = None
     if m["jenis"] == "jawab":
         jawaban = st.radio("Jawaban", m["opsi"], index=None, horizontal=True, key="jawaban_misi")
-    bc1, bc2, _ = st.columns([1.2, 1.4, 4])
+    bc1, bc2, _ = st.columns([1.4, 1.8, 4])
     with bc1:
         if m["jenis"] == "jawab" and st.button("Kirim jawaban", type="primary", disabled=jawaban is None):
             benar = jawaban == m["target"] and st.session_state.get("kec") == m["kec"]
@@ -669,7 +648,7 @@ if MISI in MISI_DEF:
             _kirim_misi("menyerah")
             st.rerun()
 
-h_kiri, h_tahun, h_status, h_kec = st.columns([4.2, 1.3, 1.3, 1.6])
+h_kiri, h_tahun, h_status, h_kec = st.columns([3.2, 1.5, 1.6, 1.9])
 with h_kiri:
     st.markdown(
         '<div class="crumb">Pendidikan Dasar / Kota Semarang</div>'
@@ -713,7 +692,7 @@ st.markdown(
     + kpi_card("Total guru", fmt_int(n_guru), f"{dot_abu}{fmt_dec(n_murid / n_guru)} murid per guru")
     + kpi_card("Total murid", fmt_int(n_murid), f"{dot_abu}{fmt_dec(n_murid / n_sekolah)} murid per sekolah")
     + kpi_card(
-        "Kecamatan menurut status",
+        "Status kecamatan",
         f'{len(d_tahun)}<span class="kpi-unit">kecamatan</span>',
         f'<div class="kpi-status">{dots}</div>',
     )
@@ -723,7 +702,7 @@ st.markdown(
 
 st.write("")
 
-t_kiri, t_kanan = st.columns([1.45, 1])
+t_kiri, t_kanan = st.columns([1.3, 1])
 with t_kiri:
     with st.container(border=True):
         card_header("Sebaran status per kecamatan", f"{len(d_tahun)} kecamatan · Kota Semarang · {tahun}")
@@ -815,7 +794,7 @@ with st.expander("Lihat data lengkap per kecamatan"):
             }
         )
     )
-    tabel = tabel.set_index("Kecamatan")  # kolom indeks otomatis beku saat tabel digeser ke kanan
+    tabel = tabel.set_index("Kecamatan")
     st.dataframe(
         tabel,
         hide_index=False,
