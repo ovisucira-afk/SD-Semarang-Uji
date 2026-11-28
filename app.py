@@ -431,6 +431,12 @@ def _misi_aktif():
 
 
 def _salah(jenis_pesan, teks):
+    if not _misi_aktif():
+        return
+    sekarang = time.time()
+    if sekarang - st.session_state.get("t_salah", 0) < 1.2:  # abaikan klik ganda beruntun
+        return
+    st.session_state["t_salah"] = sekarang
     st.session_state["kesalahan"] = st.session_state.get("kesalahan", 0) + 1
     st.session_state["pesan_misi"] = (jenis_pesan, teks)
 
@@ -475,6 +481,9 @@ def _pilih_dari_bar(key):
 def _pilih_dari_tren():
     if not _misi_aktif():
         return
+    m = MISI_DEF[st.session_state["misi_index"]]
+    if m["jenis"] != "klik_tren_negeri_turun":
+        return
     sel = st.session_state.get("chart_tren") or {}
     pts = (sel.get("selection") or {}).get("points", [])
     if not pts:
@@ -491,17 +500,14 @@ def _pilih_dari_tren():
         return
     tahun_klik = str(tahun_klik).strip()
     st.session_state["klik_tren_tahun"] = tahun_klik
-    m = MISI_DEF[st.session_state["misi_index"]]
-    if m["jenis"] != "klik_tren_swasta_max":
+    if p.get("curve_number") == 1:  # garis Swasta
+        _salah("warning", "Anda mengeklik titik **Swasta**. Misi ini meminta titik **Negeri** (lingkaran).")
         return
-    target = str(st.session_state.get("tahun_swasta_tertinggi", "")).strip()
+    target = str(st.session_state.get("tahun_negeri_turun_tajam", "")).strip()
     if tahun_klik == target:
         catat_hasil_misi("berhasil", tahun_klik)
     else:
-        _salah(
-            "warning",
-            f"Tahun **{tahun_klik}** bukan jumlah murid SD swasta tertinggi. Coba klik titik Swasta di tahun lain.",
-        )
+        _salah("warning", f"Tahun **{tahun_klik}** belum tepat. Bandingkan penurunan murid negeri antar-tahun.")
 
 
 def _pilih_dari_peta():
@@ -678,6 +684,12 @@ def render_tren(df_all, kecamatan, tahun=None):
     x = [s[:5] + s[7:] if re.fullmatch(r"\d{4}/\d{4}", s) else s for s in tahun_penuh]
     ukuran = [10 if th == tahun else 7 for th in tahun_penuh]
 
+    # Target Misi 3: tahun dengan penurunan murid negeri terbesar dibanding tahun sebelumnya (seluruh kota)
+    kota = df_all.groupby(COL_TAHUN)["murid_negeri"].sum().sort_index()
+    selisih = kota.diff().dropna()
+    if not selisih.empty:
+        st.session_state["tahun_negeri_turun_tajam"] = str(selisih.idxmin()).strip()
+
     if not t.empty:
         idx_max_swasta = int(t["murid_swasta"].idxmax())
         st.session_state["tahun_swasta_tertinggi"] = str(t.loc[idx_max_swasta, COL_TAHUN]).strip()
@@ -768,28 +780,38 @@ TAHUN_MISI = "2025/2026"
 
 MISI_DEF = [
     {
-        "judul": "Misi 1: Pencarian Spasial pada Peta Sebaran",
-        "teks": "Temukan kecamatan dengan tingkat kepadatan (rata-rata murid per sekolah) tertinggi pada Peta Sebaran tahun ajaran 2025/2026, klik wilayah tersebut untuk memicu filter otomatis.",
+        "judul": "Misi 1: Wilayah Terpadat (CBQ 1)",
+        "teks": "Dinas Pendidikan perlu menentukan wilayah yang ditangani lebih dulu. Pada Peta Sebaran tahun ajaran 2025/2026, temukan kecamatan dengan rata-rata murid per sekolah tertinggi (paling padat), lalu klik wilayah tersebut pada peta.",
         "target": "Tembalang",
         "jenis": "pilih_kecamatan",
         "pertanyaan": "",
         "opsi": [],
     },
     {
-        "judul": "Misi 2: Perbandingan pada Grafik Batang",
-        "teks": "Gunakan Grafik Batang Rasio murid-guru per kecamatan tahun ajaran 2025/2026 untuk menemukan kecamatan dengan rasio tertinggi, lalu jawab pada kotak soal.",
+        "judul": "Misi 2: Beban Guru (CBQ 2)",
+        "teks": "Dinas Pendidikan merencanakan redistribusi atau rekrutmen guru. Gunakan grafik Rasio murid-guru per kecamatan tahun ajaran 2025/2026 untuk menemukan kecamatan dengan beban guru tertinggi, lalu jawab pada kotak soal.",
         "target": "Genuk",
         "jenis": "pilihan_ganda",
-        "pertanyaan": "Berdasarkan grafik batang horizontal Rasio murid-guru per kecamatan (2025/2026), kecamatan manakah yang memiliki rasio tertinggi?",
+        "pertanyaan": "Kecamatan manakah yang memiliki rasio murid per guru tertinggi (2025/2026), sehingga perlu diprioritaskan untuk redistribusi atau rekrutmen guru?",
+        "petunjuk": "Amati grafik batang horizontal Rasio murid-guru per kecamatan di bawah, lalu pilih salah satu opsi jawaban.",
         "opsi": ["Tembalang", "Genuk", "Pedurungan", "Mijen"],
     },
     {
-        "judul": "Misi 3: Pembacaan Tren pada Grafik Tren",
-        "teks": "Pada Grafik Tren jumlah murid, temukan tahun ajaran dengan jumlah murid SD swasta tertinggi, lalu klik titik Swasta pada tahun tersebut.",
-        "target": "AUTO_SWASTA_MAX",
-        "jenis": "klik_tren_swasta_max",
+        "judul": "Misi 3: Negeri dan Swasta (CBQ 3)",
+        "teks": "Pada Grafik Tren jumlah murid (seluruh kota, biarkan filter Kecamatan pada Semua kecamatan), nilai apakah jumlah murid SD negeri menurun sejak 2022/2023. Temukan tahun ajaran saat penurunan murid negeri dibanding tahun sebelumnya paling besar, lalu klik titik Negeri (lingkaran) pada tahun tersebut.",
+        "target": "AUTO_NEGERI_TURUN_TAJAM",
+        "jenis": "klik_tren_negeri_turun",
         "pertanyaan": "",
         "opsi": [],
+    },
+    {
+        "judul": "Misi 4: Prioritas Evaluasi (CBQ 4)",
+        "teks": "Dinas Pendidikan perlu menetapkan prioritas utama evaluasi dari gabungan seluruh indikator. Gunakan grafik Peringkat prioritas per kecamatan untuk menemukan kecamatan peringkat 1, lalu jawab pada kotak soal.",
+        "target": "Semarang Tengah",
+        "jenis": "pilihan_ganda",
+        "pertanyaan": "Kecamatan manakah yang menjadi prioritas utama evaluasi (peringkat 1, indikator di luar Normal terbanyak)?",
+        "petunjuk": "Amati grafik batang horizontal Peringkat prioritas per kecamatan di bawah, lalu pilih salah satu opsi jawaban.",
+        "opsi": ["Gunung Pati", "Semarang Tengah", "Genuk", "Tembalang"],
     },
 ]
 
@@ -865,7 +887,7 @@ if st.session_state["tahap_uji"] == "identitas":
           <p class="welcome-text">
             Halo! Terima kasih sudah meluangkan waktu untuk membantu pengujian usability dashboard
             <b>Distribusi Sekolah Dasar di Kota Semarang</b>. Melalui kegiatan singkat ini, kamu akan
-            mengerjakan 3 misi eksplorasi data pada dashboard dan mengisi kuesioner
+            mengerjakan 4 misi eksplorasi data pada dashboard dan mengisi kuesioner
             <i>System Usability Scale</i> (SUS) untuk mengevaluasi kemudahan penggunaan tampilan dan fitur visualisasinya.
           </p>
           <p class="welcome-text" style="margin-bottom:0;">
@@ -944,13 +966,26 @@ def catat_hasil_misi(status, jawaban=""):
         "jawaban": jawaban if jawaban else "-",
     }
 
-    simpan_hasil(hasil)
+    # Isi SEMUA state dulu, baru kunci (tahap "jeda"), baru kirim ke Sheet yang lambat.
+    # Urutan ini mencegah halaman jeda membaca kunci yang belum ada bila ada klik ganda.
     st.session_state["hasil_misi"].append(hasil)
     st.session_state["status_misi_terakhir"] = status
     st.session_state["jawaban_misi_terakhir"] = hasil["jawaban"]
     st.session_state["kesalahan"] = 0
     st.session_state["klik_tren_tahun"] = None
     st.session_state["tahap_uji"] = "jeda"
+    simpan_hasil(hasil)
+
+
+def _lanjut_misi():
+    """Idempotent: ketukan ganda pada tombol Lanjut tidak melompati misi."""
+    if st.session_state.get("tahap_uji") != "jeda":
+        return
+    st.session_state["misi_index"] += 1
+    if st.session_state["misi_index"] >= len(MISI_DEF):
+        st.session_state["tahap_uji"] = "sus"
+    else:
+        st.session_state["tahap_uji"] = "persiapan"
 
 
 def _kirim_pg():
@@ -1029,13 +1064,13 @@ if st.session_state["tahap_uji"] == "misi":
     if pesan:
         {"error": st.error, "warning": st.warning}.get(pesan[0], st.warning)(pesan[1])
 
-    if m["jenis"] == "pilihan_ganda" and st.session_state.get("tahun") == TAHUN_MISI:
+    if m["jenis"] == "pilihan_ganda" and (m.get("bebas_tahun") or st.session_state.get("tahun") == TAHUN_MISI):
         st.markdown(
             f"""
             <div class="misi-quiz-box">
               <div class="misi-quiz-badge">Pertanyaan Pilihan Ganda · {m['judul']}</div>
               <p class="misi-quiz-title">{m['pertanyaan']}</p>
-              <p class="misi-quiz-sub">Amati grafik batang horizontal di bawah lalu pilih salah satu opsi jawaban.</p>
+              <p class="misi-quiz-sub">{m.get('petunjuk', 'Amati grafik di bawah lalu pilih salah satu opsi jawaban.')}</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1046,7 +1081,7 @@ if st.session_state["tahap_uji"] == "misi":
                 m["opsi"],
                 index=None,
                 key=f"pg_misi_{idx + 1}",
-                horizontal=True,
+                horizontal=m.get("horizontal", True),
             )
             st.form_submit_button("Kirim & Periksa Jawaban", type="primary", on_click=_kirim_pg)
 
@@ -1056,7 +1091,7 @@ if st.session_state["tahap_uji"] == "misi":
 
 if st.session_state["tahap_uji"] == "jeda":
     idx = st.session_state["misi_index"]
-    status = st.session_state["status_misi_terakhir"]
+    status = st.session_state.get("status_misi_terakhir", "berhasil")
     jawaban_terakhir = st.session_state.get("jawaban_misi_terakhir", "-")
 
     st.title(f"Hasil Soal {idx + 1}")
@@ -1075,15 +1110,42 @@ if st.session_state["tahap_uji"] == "jeda":
         st.info("Seluruh soal sudah selesai. Selanjutnya, isi kuesioner SUS.")
         tombol = "Lanjut ke Kuesioner SUS"
 
-    if st.button(tombol, type="primary"):
-        st.session_state["misi_index"] += 1
-        if st.session_state["misi_index"] >= len(MISI_DEF):
-            st.session_state["tahap_uji"] = "sus"
-        else:
-            st.session_state["tahap_uji"] = "persiapan"
-        st.rerun()
+    st.button(tombol, type="primary", on_click=_lanjut_misi)
 
     st.stop()
+
+
+def _kirim_sus(pertanyaan_sus):
+    """Callback tombol SUS. Idempotent: klik ganda hanya diproses sekali (kunci dipasang sebelum kirim)."""
+    if st.session_state.get("tahap_uji") != "sus":
+        return
+    jawaban_sus = [st.session_state.get(f"nilai_sus_{i}") for i in range(len(pertanyaan_sus))]
+    belum_diisi = [i + 1 for i, nilai in enumerate(jawaban_sus) if nilai is None]
+    if belum_diisi:
+        st.session_state["pesan_sus"] = (
+            "Kamu harus mengisi seluruh pernyataan SUS terlebih dahulu! "
+            f"Item yang belum diisi: nomor {', '.join(map(str, belum_diisi))}."
+        )
+        return
+    skor = round(
+        sum(nilai - 1 if i % 2 == 0 else 5 - nilai for i, nilai in enumerate(jawaban_sus)) * 2.5,
+        2,
+    )
+    responden = st.session_state["responden"]
+    data_sus = {
+        "aksi": "SUS",
+        "sid": responden["sid"],
+        "nim": responden["nim"],
+        "nama": responden["nama"],
+        "skor_sus": skor,
+    }
+    for i, nilai in enumerate(jawaban_sus):
+        data_sus[f"SUS_{i + 1}"] = nilai
+    # isi state dan KUNCI dulu, baru kirim ke Sheet yang lambat
+    st.session_state["skor_sus_terakhir"] = skor
+    st.session_state["jawaban_sus_terakhir"] = list(zip(pertanyaan_sus, jawaban_sus))
+    st.session_state["tahap_uji"] = "selesai"
+    simpan_hasil(data_sus)
 
 
 # ---------------------------------------------------------------
@@ -1115,10 +1177,13 @@ if st.session_state["tahap_uji"] == "sus":
         5: "5 · Sangat setuju",
     }
 
+    pesan_sus = st.session_state.pop("pesan_sus", None)
+    if pesan_sus:
+        st.error(pesan_sus)
+
     with st.form("form_sus"):
-        jawaban_sus = []
         for i, pertanyaan in enumerate(pertanyaan_sus):
-            nilai = st.radio(
+            st.radio(
                 f"{i + 1}. {pertanyaan}",
                 opsi_sus,
                 index=None,
@@ -1126,39 +1191,11 @@ if st.session_state["tahap_uji"] == "sus":
                 horizontal=True,
                 key=f"nilai_sus_{i}",
             )
-            jawaban_sus.append(nilai)
-
-        kirim = st.form_submit_button("Kirim jawaban SUS", type="primary")
-
-    if kirim:
-        belum_diisi = [i + 1 for i, nilai in enumerate(jawaban_sus) if nilai is None]
-        if belum_diisi:
-            st.error(
-                f"Kamu harus mengisi seluruh pernyataan SUS terlebih dahulu! "
-                f"Item yang belum diisi: nomor {', '.join(map(str, belum_diisi))}."
-            )
-        else:
-            skor = round(
-                sum(nilai - 1 if i % 2 == 0 else 5 - nilai for i, nilai in enumerate(jawaban_sus)) * 2.5,
-                2,
-            )
-            responden = st.session_state["responden"]
-
-            data_sus = {
-                "aksi": "SUS",
-                "sid": responden["sid"],
-                "nim": responden["nim"],
-                "nama": responden["nama"],
-                "skor_sus": skor,
-            }
-            for i, nilai in enumerate(jawaban_sus):
-                data_sus[f"SUS_{i + 1}"] = nilai
-
-            simpan_hasil(data_sus)
-            st.session_state["skor_sus_terakhir"] = skor
-            st.session_state["jawaban_sus_terakhir"] = list(zip(pertanyaan_sus, jawaban_sus))
-            st.session_state["tahap_uji"] = "selesai"
-            st.rerun()
+        st.form_submit_button(
+            "Kirim jawaban SUS",
+            type="primary",
+            on_click=lambda: _kirim_sus(pertanyaan_sus),
+        )
 
     st.stop()
 
