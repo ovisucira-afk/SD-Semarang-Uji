@@ -192,6 +192,16 @@ div[class*="st-key-card-"] {{
 }}
 .welcome-title {{ font-size: 17px; font-weight: 700; margin: 0 0 8px 0; color: #1E3A8A; }}
 .welcome-text {{ font-size: 14px; line-height: 1.6; margin: 0 0 10px 0; color: #1E293B; }}
+div[class*="st-key-box-consent"] {{
+    background: #FFFFFF !important;
+    color: {C_TEKS} !important;
+    border: 1px solid {C_GARIS} !important;
+    border-radius: 12px !important;
+    margin: 10px 0 14px 0;
+}}
+div[class*="st-key-box-consent"] label p,
+div[class*="st-key-box-consent"] label span {{ color: {C_TEKS} !important; }}
+.consent-text {{ font-size: 13px; line-height: 1.55; color: {C_TEKS}; margin-bottom: 8px; }}
 .consent-box {{
     background: #FFFFFF;
     border: 1px solid {C_GARIS};
@@ -415,7 +425,35 @@ def _singkat(nama):
     return nama.replace("Semarang ", "Sem. ")
 
 
+def _misi_aktif():
+    """True hanya selama misi berjalan. Setelah jawaban benar/menyerah, semua klik berikutnya diabaikan."""
+    return st.session_state.get("tahap_uji") == "misi"
+
+
+def _salah(jenis_pesan, teks):
+    st.session_state["kesalahan"] = st.session_state.get("kesalahan", 0) + 1
+    st.session_state["pesan_misi"] = (jenis_pesan, teks)
+
+
+def _evaluasi_kec():
+    """Dipanggil dari callback peta/bar/dropdown (Misi 1). Berjalan di awal rerun, sebelum layar digambar ulang."""
+    if not _misi_aktif():
+        return
+    m = MISI_DEF[st.session_state["misi_index"]]
+    if m["jenis"] != "pilih_kecamatan":
+        return
+    kec = st.session_state.get("kec")
+    if kec in (None, "Semua kecamatan"):
+        return
+    if kec == m["target"] and st.session_state.get("tahun") == TAHUN_MISI:
+        catat_hasil_misi("berhasil", kec)
+    elif kec != m["target"]:
+        _salah("warning", f"Kecamatan **{kec}** belum tepat. Coba periksa kembali peta.")
+
+
 def _pilih_dari_bar(key):
+    if not _misi_aktif():
+        return
     sel = st.session_state.get(key) or {}
     pts = (sel.get("selection") or {}).get("points", [])
     nama = None
@@ -431,9 +469,12 @@ def _pilih_dari_bar(key):
     nama_bersih = str(nama).strip() if nama else None
     st.session_state["kec"] = nama_bersih if nama_bersih else "Semua kecamatan"
     st.session_state["sumber_pilih"] = key if nama_bersih else None
+    _evaluasi_kec()
 
 
 def _pilih_dari_tren():
+    if not _misi_aktif():
+        return
     sel = st.session_state.get("chart_tren") or {}
     pts = (sel.get("selection") or {}).get("points", [])
     if not pts:
@@ -446,23 +487,43 @@ def _pilih_dari_tren():
         tahun_klik = cd
     else:
         tahun_klik = p.get("x")
-    if tahun_klik:
-        st.session_state["klik_tren_tahun"] = str(tahun_klik).strip()
+    if not tahun_klik:
+        return
+    tahun_klik = str(tahun_klik).strip()
+    st.session_state["klik_tren_tahun"] = tahun_klik
+    m = MISI_DEF[st.session_state["misi_index"]]
+    if m["jenis"] != "klik_tren_swasta_max":
+        return
+    target = str(st.session_state.get("tahun_swasta_tertinggi", "")).strip()
+    if tahun_klik == target:
+        catat_hasil_misi("berhasil", tahun_klik)
+    else:
+        _salah(
+            "warning",
+            f"Tahun **{tahun_klik}** bukan jumlah murid SD swasta tertinggi. Coba klik titik Swasta di tahun lain.",
+        )
 
 
 def _pilih_dari_peta():
+    if not _misi_aktif():
+        return
     sel = st.session_state.get("peta_pilih")
     pts = (sel or {}).get("selection", {}).get("points", []) if sel else []
     if not pts:
         st.session_state["kec"] = "Semua kecamatan"
         st.session_state["sumber_pilih"] = None
         return
-    p = pts[0]
-    cd = p.get("customdata")
+    cd = pts[0].get("customdata")
     nama = cd[0] if cd else None
     if nama:
         st.session_state["kec"] = str(nama).strip()
         st.session_state["sumber_pilih"] = "peta"
+        _evaluasi_kec()
+
+
+def _pilih_dari_dropdown():
+    st.session_state["sumber_pilih"] = "dropdown"
+    _evaluasi_kec()
 
 
 def render_peta(d_tahun, d_status, sorot):
@@ -707,79 +768,30 @@ TAHUN_MISI = "2025/2026"
 
 MISI_DEF = [
     {
-        "judul": "Misi 1: Peta Sebaran Kecamatan",
-        "teks": (
-            "Temukan kecamatan dengan rata-rata murid per sekolah tertinggi (tingkat kepadatan tertinggi) "
-            "pada peta sebaran tahun ajaran 2025/2026, lalu klik wilayah tersebut untuk memicu filter otomatis."
-        ),
-        "langkah": [
-            "Pastikan filter <b>Tahun</b> di kanan atas dashboard bernilai <b>2025/2026</b> (sudah diatur otomatis).",
-            "Lihat kartu <b>Sebaran status per kecamatan</b> (peta di kiri atas). Warna wilayah menunjukkan status: "
-            "<b>K</b> = Kurang (kuning), <b>N</b> = Normal (hijau), <b>P</b> = Padat (merah). "
-            "Makin pekat warnanya, makin ekstrem nilainya dalam status tersebut.",
-            "Arahkan kursor (atau ketuk di HP) ke wilayah berwarna merah pekat untuk membaca "
-            "<b>Rata-rata murid per sekolah</b> pada kotak informasi, lalu bandingkan antar-kecamatan.",
-            "<b>Klik wilayah</b> kecamatan dengan nilai tertinggi. Dashboard akan menyorot kecamatan itu dan "
-            "menyaring grafik lain secara otomatis (filter Kecamatan terisi sendiri). "
-            "Misi selesai otomatis jika pilihanmu tepat.",
-        ],
+        "judul": "Misi 1: Pencarian Spasial pada Peta Sebaran",
+        "teks": "Temukan kecamatan dengan tingkat kepadatan (rata-rata murid per sekolah) tertinggi pada Peta Sebaran tahun ajaran 2025/2026, klik wilayah tersebut untuk memicu filter otomatis.",
         "target": "Tembalang",
         "jenis": "pilih_kecamatan",
         "pertanyaan": "",
         "opsi": [],
     },
     {
-        "judul": "Misi 2: Rasio Murid-Guru Tertinggi",
-        "teks": (
-            "Temukan kecamatan dengan rasio murid-guru tertinggi pada grafik batang horizontal tahun ajaran 2025/2026, "
-            "lalu jawab pada kotak soal pilihan ganda."
-        ),
-        "langkah": [
-            "Pastikan filter <b>Tahun</b> bernilai <b>2025/2026</b> dan filter <b>Status</b> bernilai <b>Semua status</b> "
-            "(sudah diatur otomatis).",
-            "Gulir ke kartu <b>Rasio murid-guru per kecamatan</b> (grafik batang horizontal di kiri bawah). "
-            "Batang sudah diurutkan dari <b>tertinggi (paling atas)</b> ke terendah (paling bawah).",
-            "Baca angka di ujung setiap batang (murid per 1 guru). Batang merah berlabel <b>Tinggi</b> "
-            "berada di atas garis putus-putus ambang.",
-            "Kembali ke <b>kotak soal pilihan ganda</b> di bagian atas dashboard, pilih satu kecamatan dengan "
-            "rasio tertinggi, lalu klik <b>Kirim &amp; Periksa Jawaban</b>.",
-        ],
+        "judul": "Misi 2: Perbandingan pada Grafik Batang",
+        "teks": "Gunakan Grafik Batang Rasio murid-guru per kecamatan tahun ajaran 2025/2026 untuk menemukan kecamatan dengan rasio tertinggi, lalu jawab pada kotak soal.",
         "target": "Genuk",
         "jenis": "pilihan_ganda",
         "pertanyaan": "Berdasarkan grafik batang horizontal Rasio murid-guru per kecamatan (2025/2026), kecamatan manakah yang memiliki rasio tertinggi?",
         "opsi": ["Tembalang", "Genuk", "Pedurungan", "Mijen"],
     },
     {
-        "judul": "Misi 3: Tahun Murid Swasta Tertinggi",
-        "teks": (
-            "Temukan tahun ajaran dengan jumlah murid SD swasta tertinggi pada grafik tren, "
-            "lalu klik titik pada garis Swasta di tahun tersebut."
-        ),
-        "langkah": [
-            "Lihat kartu <b>Tren jumlah murid</b> (grafik garis di kanan atas). Garis <b>biru tua</b> berlingkaran = Negeri, "
-            "garis <b>oranye</b> berkotak = Swasta (lihat legenda tepat di atas grafik).",
-            "Ikuti <b>hanya garis Swasta (oranye)</b> dari tahun ajaran paling awal sampai paling akhir. "
-            "Gunakan sumbu <b>Jumlah murid</b> di sebelah kiri untuk melihat titik mana yang paling tinggi.",
-            "Arahkan kursor (atau ketuk di HP) ke titik oranye untuk melihat jumlah murid swasta pada tahun tersebut, "
-            "lalu bandingkan antar-tahun.",
-            "<b>Klik titik oranye</b> pada tahun dengan jumlah murid swasta tertinggi. "
-            "Jika tepat, misi selesai otomatis; jika belum tepat, kamu diminta mencoba lagi.",
-        ],
+        "judul": "Misi 3: Pembacaan Tren pada Grafik Tren",
+        "teks": "Pada Grafik Tren jumlah murid, temukan tahun ajaran dengan jumlah murid SD swasta tertinggi, lalu klik titik Swasta pada tahun tersebut.",
         "target": "AUTO_SWASTA_MAX",
         "jenis": "klik_tren_swasta_max",
         "pertanyaan": "",
         "opsi": [],
     },
 ]
-
-
-def langkah_html(m):
-    return '<ol class="misi-steps">' + "".join(f"<li>{s}</li>" for s in m["langkah"]) + "</ol>"
-
-
-def langkah_md(m):
-    return "\n".join(f"{i}. {s.replace('<b>', '**').replace('</b>', '**').replace('&amp;', '&')}" for i, s in enumerate(m["langkah"], 1))
-
 
 KOLOM_HASIL = [
     "aksi", "sid", "nim", "nama",
@@ -866,23 +878,25 @@ if st.session_state["tahap_uji"] == "identitas":
         unsafe_allow_html=True,
     )
 
-    st.markdown(
-        """
-        <div class="consent-box">
-          <b>Pernyataan Kesediaan Sukarela:</b><br>
-          Partisipasi dalam pengujian ini bersifat <b>sukarela</b>. Data interaksi misi (status, waktu pengerjaan,
-          jumlah percobaan salah, jawaban) dan skor kuesioner SUS yang kamu kirimkan akan dicatat untuk
-          keperluan evaluasi akademik/usability dashboard dan direkap secara anonim/terkelola tanpa
-          disalahgunakan di luar tujuan pengujian. Kamu dapat menghentikan partisipasi kapan saja.
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    with st.container(border=True, key="box-consent"):
+        st.markdown(
+            """
+            <div class="consent-text">
+              <b>Pernyataan Kesediaan Sukarela:</b><br>
+              Partisipasi dalam pengujian ini bersifat <b>sukarela</b>. Data interaksi misi (status, waktu pengerjaan,
+              jumlah percobaan salah, jawaban) dan skor kuesioner SUS yang kamu kirimkan akan dicatat untuk
+              keperluan evaluasi akademik/usability dashboard dan direkap secara anonim/terkelola tanpa
+              disalahgunakan di luar tujuan pengujian. Kamu dapat menghentikan partisipasi kapan saja.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        setuju_sukarela = st.checkbox(
+            "Saya menyatakan bersedia mengikuti pengujian ini secara sukarela dan data pengujian saya dapat dicatat untuk keperluan evaluasi.",
+            key="setuju_sukarela",
+        )
 
     with st.form("form_identitas"):
-        setuju_sukarela = st.checkbox(
-            "Saya menyatakan bersedia mengikuti pengujian ini secara sukarela dan data pengujian saya dapat dicatat untuk keperluan evaluasi."
-        )
         nama = st.text_input("Nama lengkap")
         nim = st.text_input("NIM")
         mulai = st.form_submit_button("Mulai Pengujian", type="primary")
@@ -910,6 +924,8 @@ if st.session_state["tahap_uji"] == "identitas":
 # FUNGSI MENYIMPAN HASIL MISI
 
 def catat_hasil_misi(status, jawaban=""):
+    if st.session_state.get("tahap_uji") != "misi":
+        return  # sudah selesai/terkunci: klik susulan tidak dihitung
     idx = st.session_state["misi_index"]
     m = MISI_DEF[idx]
     responden = st.session_state["responden"]
@@ -937,6 +953,20 @@ def catat_hasil_misi(status, jawaban=""):
     st.session_state["tahap_uji"] = "jeda"
 
 
+def _kirim_pg():
+    if not _misi_aktif():
+        return
+    idx = st.session_state["misi_index"]
+    m = MISI_DEF[idx]
+    jawaban = st.session_state.get(f"pg_misi_{idx + 1}")
+    if jawaban is None:
+        st.session_state["pesan_misi"] = ("warning", "Silakan pilih salah satu jawaban terlebih dahulu.")
+    elif jawaban == m["target"]:
+        catat_hasil_misi("berhasil", jawaban)
+    else:
+        _salah("error", f"Jawaban **{jawaban}** belum tepat. Silakan periksa kembali grafik dan coba lagi.")
+
+
 # ---------------------------------------------------------------
 # TAHAP 2: PERSIAPAN MISI
 
@@ -946,7 +976,7 @@ if st.session_state["tahap_uji"] == "persiapan":
 
     st.title(f"Persiapan Soal {idx + 1} dari {len(MISI_DEF)}")
     st.write("Sebelum memulai, silakan baca soal berikut dengan teliti.")
-    st.info(f"**SOAL {idx + 1} — {m['judul']}**\n\n{m['teks']}\n\n**Langkah yang dapat kamu ikuti:**\n\n{langkah_md(m)}")
+    st.info(f"**SOAL {idx + 1} — {m['judul']}**\n\n“{m['teks']}”")
     st.write(
         "Kamu dapat menggunakan fitur dashboard untuk menemukan jawaban. "
         "Jika mengalami kesulitan, kamu boleh menyerah pada soal ini."
@@ -987,79 +1017,38 @@ if st.session_state["tahap_uji"] == "misi":
         <div class="misi-quiz-box">
           <div class="misi-quiz-badge">Misi {idx + 1} dari {len(MISI_DEF)}</div>
           <p class="misi-quiz-title">{m['judul']}</p>
-          <p class="misi-quiz-sub">{m['teks']}</p>
-          {langkah_html(m)}
+          <p class="misi-quiz-sub">“{m['teks']}”</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    if st.button("Menyerah pada misi ini"):
-        catat_hasil_misi("menyerah", "Menyerah")
-        st.rerun()
+    st.button("Menyerah pada misi ini", on_click=lambda: catat_hasil_misi("menyerah", "Menyerah"))
 
-    sebelumnya = st.session_state.get("_prev", {})
-    kec_sekarang = st.session_state.get("kec")
-    tahun_sekarang = st.session_state.get("tahun")
-    klik_tren = st.session_state.get("klik_tren_tahun")
-    target_swasta_max = str(st.session_state.get("tahun_swasta_tertinggi", "")).strip()
+    pesan = st.session_state.pop("pesan_misi", None)
+    if pesan:
+        {"error": st.error, "warning": st.warning}.get(pesan[0], st.warning)(pesan[1])
 
-    if m["jenis"] == "pilih_kecamatan":
-        if (
-            kec_sekarang is not None
-            and sebelumnya.get("kec") is not None
-            and kec_sekarang != sebelumnya.get("kec")
-            and kec_sekarang not in ("Semua kecamatan", m["target"])
-        ):
-            st.session_state["kesalahan"] += 1
-        if kec_sekarang == m["target"] and tahun_sekarang == TAHUN_MISI:
-            catat_hasil_misi("berhasil", kec_sekarang)
-            st.rerun()
-
-    elif m["jenis"] == "pilihan_ganda":
-        if tahun_sekarang == TAHUN_MISI:
-            st.markdown(
-                f"""
-                <div class="misi-quiz-box">
-                  <div class="misi-quiz-badge">Pertanyaan Pilihan Ganda · {m['judul']}</div>
-                  <p class="misi-quiz-title">{m['pertanyaan']}</p>
-                  <p class="misi-quiz-sub">Amati grafik batang horizontal di bawah lalu pilih salah satu opsi jawaban.</p>
-                </div>
-                """,
-                unsafe_allow_html=True,
+    if m["jenis"] == "pilihan_ganda" and st.session_state.get("tahun") == TAHUN_MISI:
+        st.markdown(
+            f"""
+            <div class="misi-quiz-box">
+              <div class="misi-quiz-badge">Pertanyaan Pilihan Ganda · {m['judul']}</div>
+              <p class="misi-quiz-title">{m['pertanyaan']}</p>
+              <p class="misi-quiz-sub">Amati grafik batang horizontal di bawah lalu pilih salah satu opsi jawaban.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        with st.form(key=f"form_pg_misi_{idx + 1}"):
+            st.radio(
+                "Pilih jawaban:",
+                m["opsi"],
+                index=None,
+                key=f"pg_misi_{idx + 1}",
+                horizontal=True,
             )
-            with st.form(key=f"form_pg_misi_{idx + 1}"):
-                jawaban = st.radio(
-                    "Pilih jawaban:",
-                    m["opsi"],
-                    index=None,
-                    key=f"pg_misi_{idx + 1}",
-                    horizontal=True,
-                )
-                kirim_pg = st.form_submit_button("Kirim & Periksa Jawaban", type="primary")
-
-            if kirim_pg:
-                if jawaban is None:
-                    st.warning("Silakan pilih salah satu jawaban terlebih dahulu.")
-                elif jawaban == m["target"]:
-                    catat_hasil_misi("berhasil", jawaban)
-                    st.rerun()
-                else:
-                    st.session_state["kesalahan"] += 1
-                    st.error(f"Jawaban **{jawaban}** belum tepat. Silakan periksa kembali grafik dan coba lagi.")
-
-    elif m["jenis"] == "klik_tren_swasta_max":
-        if klik_tren is not None:
-            if klik_tren == target_swasta_max:
-                catat_hasil_misi("berhasil", klik_tren)
-                st.rerun()
-            else:
-                st.session_state["kesalahan"] += 1
-                st.session_state["klik_tren_tahun"] = None
-                st.warning(
-                    f"Tahun **{klik_tren}** bukan jumlah murid SD swasta tertinggi. "
-                    "Silakan klik titik/tahun dengan jumlah murid swasta tertinggi pada grafik tren."
-                )
+            st.form_submit_button("Kirim & Periksa Jawaban", type="primary", on_click=_kirim_pg)
 
 
 # ---------------------------------------------------------------
@@ -1265,7 +1254,7 @@ with h_kec:
         "Kecamatan",
         ["Semua kecamatan"] + kec_opsi,
         key="kec",
-        on_change=lambda: st.session_state.update({"sumber_pilih": "dropdown"}),
+        on_change=_pilih_dari_dropdown,
     )
 
 st.session_state["_prev"] = {"tahun": tahun, "status": status, "kec": kec}
