@@ -179,6 +179,33 @@ div[data-testid="stVerticalBlockBorderWrapper"] {{ border-color: {C_GARIS}; bord
     color: #E0F2FE;
     margin: 0;
 }}
+.welcome-box {{
+    background: rgba(30, 58, 138, 0.35);
+    border: 1px solid rgba(96, 165, 250, 0.55);
+    border-radius: 14px;
+    padding: 18px 22px;
+    margin: 10px 0 14px 0;
+}}
+.welcome-title {{
+    font-size: 17px;
+    font-weight: 700;
+    margin: 0 0 8px 0;
+}}
+.welcome-text {{
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 0 0 10px 0;
+    opacity: 0.95;
+}}
+.consent-box {{
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid {C_GARIS};
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin: 10px 0 14px 0;
+    font-size: 13px;
+    line-height: 1.55;
+}}
 @media (max-width: 1050px) {{
   .kpi-grid {{ grid-template-columns: repeat(2, 1fr); gap: .7rem; }}
 }}
@@ -252,7 +279,7 @@ def base_layout(fig, height):
     fig.update_layout(
         height=height,
         margin=dict(l=0, r=10, t=28, b=6),
-        font=dict(family="Inter, sans-serif", size=11, color=C_TEKS),
+        font=dict(family="Inter, sans-serif", size=11, color="#334155"),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         showlegend=False,
@@ -267,8 +294,11 @@ def fig_rasio(d_filter, d_tahun, sorot=None):
     d = d_filter.sort_values(COL_RASIO, ascending=False).reset_index(drop=True)
     ambang = d_tahun[COL_RASIO].quantile(0.75)
     tinggi = (d[COL_STATUS_RASIO] == "Tinggi").tolist()
-    opasitas = [1 if (sorot is None or k == sorot) else 0.3 for k in d[COL_KEC]]
+    opasitas = [1 if (sorot is None or k == sorot) else 0.35 for k in d[COL_KEC]]
     cdata = [[nama, i] for i, nama in enumerate(d[COL_KEC])]
+
+    warna_teks_bar = ["#DC2626" if t else "#1E293B" for t in tinggi]
+    warna_batang = ["#EF4444" if t else "#94A3B8" for t in tinggi]
 
     fig = go.Figure(
         go.Bar(
@@ -276,33 +306,38 @@ def fig_rasio(d_filter, d_tahun, sorot=None):
             y=d[COL_KEC],
             customdata=cdata,
             orientation="h",
-            marker=dict(color=[C_MERAH if t else C_ABU for t in tinggi], opacity=opasitas),
+            marker=dict(color=warna_batang, opacity=opasitas),
             text=[fmt_dec(v) + (" · Tinggi" if t else "") for v, t in zip(d[COL_RASIO], tinggi)],
             textposition="outside",
-            textfont=dict(size=10, color=[C_MERAH if t else "#E2E8F0" for t in tinggi]),
+            textfont=dict(size=10, color=warna_teks_bar),
             cliponaxis=False,
             hovertemplate="<b>%{customdata[0]}</b><br>Murid per guru: %{x:.1f}<extra></extra>",
         )
     )
-    fig.add_vline(x=ambang, line_dash="dot", line_color="#94A3B8", line_width=1)
+    fig.add_vline(x=ambang, line_dash="dot", line_color="#64748B", line_width=1.2)
     base_layout(fig, max(230, 26 * len(d) + 70))
+    fig.update_layout(margin=dict(l=0, r=42, t=28, b=6))
+    xmax = max(float(d_tahun[COL_RASIO].max()), float(d[COL_RASIO].max() if not d.empty else 0)) * 1.35
     fig.update_xaxes(
         side="top",
-        range=[0, d_tahun[COL_RASIO].max() * 1.25],
+        range=[0, xmax],
         showgrid=True,
-        gridcolor="rgba(148, 163, 184, 0.2)",
+        gridcolor="rgba(100, 116, 139, 0.25)",
         zeroline=False,
-        tickfont=dict(size=10, color="#CBD5E1"),
+        tickfont=dict(size=10, color="#475569"),
     )
-    fig.update_yaxes(autorange="reversed", tickfont=dict(size=11, color="#F8FAFC"))
+    fig.update_yaxes(autorange="reversed", tickfont=dict(size=11, color="#1E293B"))
     return fig, ambang
 
 
 def fig_prioritas(r_filter, sorot=None):
     d = r_filter.sort_values([COL_PRIORITAS, COL_PERINGKAT], ascending=[False, True]).reset_index(drop=True)
     prioritas = (d[COL_PRIORITAS] >= PRIORITAS_MAX).tolist()
-    opasitas = [1 if (sorot is None or k == sorot) else 0.3 for k in d[COL_KEC]]
+    opasitas = [1 if (sorot is None or k == sorot) else 0.35 for k in d[COL_KEC]]
     cdata = [[nama, i] for i, nama in enumerate(d[COL_KEC])]
+
+    warna_teks_bar = ["#DC2626" if p else "#1E293B" for p in prioritas]
+    warna_batang = ["#EF4444" if p else "#94A3B8" for p in prioritas]
 
     fig = go.Figure(
         go.Bar(
@@ -310,25 +345,26 @@ def fig_prioritas(r_filter, sorot=None):
             y=d[COL_KEC],
             customdata=cdata,
             orientation="h",
-            marker=dict(color=[C_MERAH if p else C_ABU for p in prioritas], opacity=opasitas),
+            marker=dict(color=warna_batang, opacity=opasitas),
             text=[f"{int(v)}" + (" · Prioritas" if p else "") for v, p in zip(d[COL_PRIORITAS], prioritas)],
             textposition="outside",
-            textfont=dict(size=10, color=[C_MERAH if p else "#E2E8F0" for p in prioritas]),
+            textfont=dict(size=10, color=warna_teks_bar),
             cliponaxis=False,
             hovertemplate="<b>%{customdata[0]}</b><br>Indikator di luar Normal: %{x}<extra></extra>",
         )
     )
     base_layout(fig, max(230, 26 * len(d) + 70))
+    fig.update_layout(margin=dict(l=0, r=36, t=28, b=6))
     fig.update_xaxes(
         side="top",
-        range=[0, PRIORITAS_MAX + 0.7],
+        range=[0, PRIORITAS_MAX + 0.9],
         tickvals=list(range(PRIORITAS_MAX + 1)),
         showgrid=True,
-        gridcolor="rgba(148, 163, 184, 0.2)",
+        gridcolor="rgba(100, 116, 139, 0.25)",
         zeroline=False,
-        tickfont=dict(size=10, color="#CBD5E1"),
+        tickfont=dict(size=10, color="#475569"),
     )
-    fig.update_yaxes(autorange="reversed", tickfont=dict(size=11, color="#F8FAFC"))
+    fig.update_yaxes(autorange="reversed", tickfont=dict(size=11, color="#1E293B"))
     return fig
 
 
@@ -542,7 +578,6 @@ def render_peta(d_tahun, d_status, sorot):
     )
     if sorot is not None:
         r = d[d[COL_KEC] == sorot].iloc[0]
-        warna_s = STATUS_COLOR[r[COL_STATUS]]
         terang = STATUS_SKALA[r[COL_STATUS]][0]
         tinggi = r[COL_STATUS_RASIO] == "Tinggi"
 
@@ -614,16 +649,16 @@ def render_tren(df_all, kecamatan, tahun=None):
     tv, tt = _tick_ribuan(ymax)
     base_layout(fig, 280 if MOBILE else 350)
     fig.update_layout(margin=dict(l=0, r=24, t=10, b=6), hovermode="closest")
-    fig.update_xaxes(type="category", showgrid=False, tickfont=dict(size=11, color="#E2E8F0"), linecolor=C_GARIS)
+    fig.update_xaxes(type="category", showgrid=False, tickfont=dict(size=11, color="#475569"), linecolor=C_GARIS)
     fig.update_yaxes(
         range=[0, tv[-1]],
         tickvals=tv,
         ticktext=tt,
         showgrid=True,
-        gridcolor="rgba(148, 163, 184, 0.2)",
+        gridcolor="rgba(100, 116, 139, 0.25)",
         zeroline=False,
-        tickfont=dict(size=10, color="#CBD5E1"),
-        title=dict(text="Jumlah murid", font=dict(size=10, color="#CBD5E1")),
+        tickfont=dict(size=10, color="#475569"),
+        title=dict(text="Jumlah murid", font=dict(size=10, color="#475569")),
     )
 
     st.markdown(
@@ -758,19 +793,57 @@ st.session_state.setdefault("last_sheet_sync", False)
 
 
 # ---------------------------------------------------------------
-# TAHAP 1: IDENTITAS RESPONDEN
+# TAHAP 1: KATA PENGANTAR, PERNYATAAN SUKARELA & IDENTITAS
 
 if st.session_state["tahap_uji"] == "identitas":
     st.title("Pengujian Usability Dashboard")
-    st.write("Silakan isi identitas sebelum memulai pengujian.")
+    st.caption("Distribusi Sekolah Dasar · Kota Semarang")
+
+    st.markdown(
+        """
+        <div class="welcome-box">
+          <p class="welcome-title">Selamat Datang dan Terima Kasih</p>
+          <p class="welcome-text">
+            Halo! Terima kasih sudah meluangkan waktu untuk membantu pengujian usability dashboard
+            <b>Distribusi Sekolah Dasar di Kota Semarang</b>. Melalui kegiatan singkat ini, kamu akan
+            mengerjakan 3 misi eksplorasi data pada dashboard dan mengisi kuesioner
+            <i>System Usability Scale</i> (SUS) untuk mengevaluasi kemudahan penggunaan tampilan dan fitur visualisasinya.
+          </p>
+          <p class="welcome-text" style="margin-bottom:0;">
+            Tidak ada penilaian benar atau salah terhadap kemampuan pribadimu—yang kami evaluasi adalah
+            seberapa jelas dan mudah dashboard ini digunakan. Jika ada bagian yang terasa sulit, kamu bebas
+            mencoba atau menekan tombol menyerah pada misi tersebut.
+          </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        """
+        <div class="consent-box">
+          <b>Pernyataan Kesediaan Sukarela:</b><br>
+          Partisipasi dalam pengujian ini bersifat <b>sukarela</b>. Data interaksi misi (status, waktu pengerjaan,
+          jumlah percobaan salah, jawaban) dan skor kuesioner SUS yang kamu kirimkan akan dicatat untuk
+          keperluan evaluasi akademik/usability dashboard dan direkap secara anonim/terkelola tanpa
+          disalahgunakan di luar tujuan pengujian. Kamu dapat menghentikan partisipasi kapan saja.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     with st.form("form_identitas"):
+        setuju_sukarela = st.checkbox(
+            "Saya menyatakan bersedia mengikuti pengujian ini secara sukarela dan data pengujian saya dapat dicatat untuk keperluan evaluasi."
+        )
         nama = st.text_input("Nama lengkap")
         nim = st.text_input("NIM")
-        mulai = st.form_submit_button("Mulai Pengujian")
+        mulai = st.form_submit_button("Mulai Pengujian", type="primary")
 
     if mulai:
-        if not nama.strip() or not nim.strip():
+        if not setuju_sukarela:
+            st.error("Silakan centang pernyataan kesediaan sukarela terlebih dahulu sebelum memulai.")
+        elif not nama.strip() or not nim.strip():
             st.error("Nama lengkap dan NIM wajib diisi.")
         else:
             bersih_nim = re.sub(r"[^A-Za-z0-9_-]", "", nim.strip()) or "RESP"
@@ -812,6 +885,7 @@ def catat_hasil_misi(status, jawaban=""):
     st.session_state["hasil_misi"].append(hasil)
     st.session_state["status_misi_terakhir"] = status
     st.session_state["jawaban_misi_terakhir"] = hasil["jawaban"]
+    st.session_state["kesalahan"] = 0
     st.session_state["klik_tren_tahun"] = None
     st.session_state["tahap_uji"] = "jeda"
 
@@ -906,7 +980,7 @@ if st.session_state["tahap_uji"] == "misi":
                 """,
                 unsafe_allow_html=True,
             )
-            with st.container(border=True):
+            with st.form(key=f"form_pg_misi_{idx + 1}"):
                 jawaban = st.radio(
                     "Pilih jawaban:",
                     m["opsi"],
@@ -914,15 +988,17 @@ if st.session_state["tahap_uji"] == "misi":
                     key=f"pg_misi_{idx + 1}",
                     horizontal=True,
                 )
-                if st.button("Kirim & Periksa Jawaban", type="primary"):
-                    if jawaban is None:
-                        st.warning("Silakan pilih salah satu jawaban terlebih dahulu.")
-                    elif jawaban == m["target"]:
-                        catat_hasil_misi("berhasil", jawaban)
-                        st.rerun()
-                    else:
-                        st.session_state["kesalahan"] += 1
-                        st.error(f"Jawaban **{jawaban}** belum tepat. Silakan periksa kembali grafik dan coba lagi.")
+                kirim_pg = st.form_submit_button("Kirim & Periksa Jawaban", type="primary")
+
+            if kirim_pg:
+                if jawaban is None:
+                    st.warning("Silakan pilih salah satu jawaban terlebih dahulu.")
+                elif jawaban == m["target"]:
+                    catat_hasil_misi("berhasil", jawaban)
+                    st.rerun()
+                else:
+                    st.session_state["kesalahan"] += 1
+                    st.error(f"Jawaban **{jawaban}** belum tepat. Silakan periksa kembali grafik dan coba lagi.")
 
     elif m["jenis"] == "klik_tren_swasta_max":
         if klik_tren is not None:
@@ -978,7 +1054,7 @@ if st.session_state["tahap_uji"] == "jeda":
 
 if st.session_state["tahap_uji"] == "sus":
     st.title("Kuesioner System Usability Scale")
-    st.write("Berikan penilaian berdasarkan pengalaman menggunakan dashboard.")
+    st.write("Berikan penilaian berdasarkan pengalaman menggunakan dashboard. Seluruh 10 pernyataan wajib diisi.")
 
     pertanyaan_sus = [
         "Saya akan sering menggunakan sistem ini.",
@@ -993,48 +1069,60 @@ if st.session_state["tahap_uji"] == "sus":
         "Saya perlu belajar banyak hal sebelum dapat menggunakan sistem ini.",
     ]
 
+    opsi_sus = [0, 1, 2, 3, 4, 5]
+    label_sus = {
+        0: "Belum dipilih",
+        1: "1 · Sangat tidak setuju",
+        2: "2 · Tidak setuju",
+        3: "3 · Netral",
+        4: "4 · Setuju",
+        5: "5 · Sangat setuju",
+    }
+
     with st.form("form_sus"):
         jawaban_sus = []
         for i, pertanyaan in enumerate(pertanyaan_sus):
+            st.session_state.setdefault(f"nilai_sus_{i}", 0)
             nilai = st.radio(
                 f"{i + 1}. {pertanyaan}",
-                [1, 2, 3, 4, 5],
-                format_func=lambda x: {
-                    1: "Sangat tidak setuju",
-                    2: "Tidak setuju",
-                    3: "Netral",
-                    4: "Setuju",
-                    5: "Sangat setuju",
-                }[x],
+                opsi_sus,
+                format_func=lambda x: label_sus[x],
                 horizontal=True,
                 key=f"nilai_sus_{i}",
             )
             jawaban_sus.append(nilai)
 
-        kirim = st.form_submit_button("Kirim jawaban SUS")
+        kirim = st.form_submit_button("Kirim jawaban SUS", type="primary")
 
     if kirim:
-        skor = round(
-            sum(nilai - 1 if i % 2 == 0 else 5 - nilai for i, nilai in enumerate(jawaban_sus)) * 2.5,
-            2,
-        )
-        responden = st.session_state["responden"]
+        belum_diisi = [i + 1 for i, nilai in enumerate(jawaban_sus) if nilai not in (1, 2, 3, 4, 5)]
+        if belum_diisi:
+            st.error(
+                f"Kamu harus mengisi seluruh pernyataan SUS terlebih dahulu! "
+                f"Item yang belum diisi: nomor {', '.join(map(str, belum_diisi))}."
+            )
+        else:
+            skor = round(
+                sum(nilai - 1 if i % 2 == 0 else 5 - nilai for i, nilai in enumerate(jawaban_sus)) * 2.5,
+                2,
+            )
+            responden = st.session_state["responden"]
 
-        data_sus = {
-            "aksi": "SUS",
-            "sid": responden["sid"],
-            "nim": responden["nim"],
-            "nama": responden["nama"],
-            "skor_sus": skor,
-        }
-        for i, nilai in enumerate(jawaban_sus):
-            data_sus[f"SUS_{i + 1}"] = nilai
+            data_sus = {
+                "aksi": "SUS",
+                "sid": responden["sid"],
+                "nim": responden["nim"],
+                "nama": responden["nama"],
+                "skor_sus": skor,
+            }
+            for i, nilai in enumerate(jawaban_sus):
+                data_sus[f"SUS_{i + 1}"] = nilai
 
-        simpan_hasil(data_sus)
-        st.session_state["skor_sus_terakhir"] = skor
-        st.session_state["jawaban_sus_terakhir"] = list(zip(pertanyaan_sus, jawaban_sus))
-        st.session_state["tahap_uji"] = "selesai"
-        st.rerun()
+            simpan_hasil(data_sus)
+            st.session_state["skor_sus_terakhir"] = skor
+            st.session_state["jawaban_sus_terakhir"] = list(zip(pertanyaan_sus, jawaban_sus))
+            st.session_state["tahap_uji"] = "selesai"
+            st.rerun()
 
     st.stop()
 
