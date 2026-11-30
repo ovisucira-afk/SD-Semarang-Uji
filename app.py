@@ -227,7 +227,7 @@ div[class*="st-key-card-"] div {{
 }}
 .card-foot .merah {{ color: {C_MERAH} !important; }}
 
-/* Legenda & kartu tooltip di sebelah kanan peta */
+/* Legenda & kartu detail di sebelah kanan peta */
 .peta-side-wrap {{ padding-top: 2px; }}
 .peta-side-title {{ font-size: 13px; font-weight: 600; color: {C_TEKS} !important; margin: 0 0 1px 0; }}
 .peta-side-sub {{ font-size: 11px; color: {C_REDUP} !important; margin: 0 0 11px 0; }}
@@ -237,7 +237,7 @@ div[class*="st-key-card-"] div {{
 .legend-swatch {{ width: 11px; height: 11px; border-radius: 2px; display: inline-block; flex-shrink: 0; }}
 .legend-grad {{ height: 8px; width: 52%; border-radius: 2px; }}
 
-/* Kartu tooltip bersih */
+/* Kartu informasi kecamatan terpilih / kosong */
 .tooltip-card {{
     border: 1px solid {C_GARIS} !important;
     border-radius: 10px !important;
@@ -824,32 +824,40 @@ def render_peta(d_tahun, d_status, sorot):
 
         if sorot is not None and sorot in set(d[COL_KEC]):
             r = d[d[COL_KEC] == sorot].iloc[0]
-            tag_box = "KECAMATAN TERPILIH"
+            warna_s = STATUS_COLOR[r[COL_STATUS]]
+            terang = STATUS_SKALA[r[COL_STATUS]][0]
+            tinggi = r[COL_STATUS_RASIO] == "Tinggi"
+            warna_rasio = C_MERAH if tinggi else C_TEKS
+            info_box_html = (
+                f'<div class="tooltip-card">'
+                f'<div class="tooltip-tag">KECAMATAN TERPILIH</div>'
+                f'<div class="tooltip-kec">Kecamatan {r[COL_KEC]}</div>'
+                f'<span class="pill" style="background:{terang};color:{warna_s}">'
+                f"{STATUS_HURUF[r[COL_STATUS]]} · {r[COL_STATUS]}</span>"
+                f'<div class="tt-row"><span>Sekolah</span><b>{fmt_int(r["sekolah"])}</b></div>'
+                f'<div class="tt-row"><span>Guru</span><b>{fmt_int(r["guru"])}</b></div>'
+                f'<div class="tt-row"><span>Murid</span><b>{fmt_int(r["murid"])}</b></div>'
+                f'<div class="tt-row tt-sep"><span>Rasio murid–guru</span><b style="color:{warna_rasio}">{fmt_dec(r[COL_RASIO])} : 1</b></div>'
+                f"</div>"
+            )
         else:
-            r_tinggi = d.sort_values(COL_RASIO, ascending=False)
-            r = r_tinggi.iloc[0]
-            tag_box = "CONTOH TOOLTIP"
-
-        warna_s = STATUS_COLOR[r[COL_STATUS]]
-        terang = STATUS_SKALA[r[COL_STATUS]][0]
-        tinggi = r[COL_STATUS_RASIO] == "Tinggi"
-        warna_rasio = C_MERAH if tinggi else C_TEKS
+            info_box_html = (
+                '<div class="tooltip-card">'
+                '<div class="tooltip-tag">DETAIL KECAMATAN</div>'
+                '<div class="tooltip-kec" style="font-size:13.5px;margin-bottom:6px;">Belum ada kecamatan dipilih</div>'
+                '<div style="font-size:11.5px;color:#6B6B6B;line-height:1.5;">'
+                "Klik salah satu kecamatan pada peta atau grafik, atau pilih dari filter <b>Kecamatan</b> di atas untuk melihat detailnya."
+                "</div>"
+                "</div>"
+            )
 
         st.markdown(
             f'<div class="peta-side-wrap">'
             f'<div class="peta-side-title">Status distribusi (murid per sekolah)</div>'
             f'<div class="peta-side-sub">makin pekat = makin ekstrem</div>'
             f'<div class="legend-list">{legenda_rows}</div>'
-            f'<div class="tooltip-card">'
-            f'<div class="tooltip-tag">{tag_box}</div>'
-            f'<div class="tooltip-kec">Kecamatan {r[COL_KEC]}</div>'
-            f'<span class="pill" style="background:{terang};color:{warna_s}">'
-            f"{STATUS_HURUF[r[COL_STATUS]]} · {r[COL_STATUS]}</span>"
-            f'<div class="tt-row"><span>Sekolah</span><b>{fmt_int(r["sekolah"])}</b></div>'
-            f'<div class="tt-row"><span>Guru</span><b>{fmt_int(r["guru"])}</b></div>'
-            f'<div class="tt-row"><span>Murid</span><b>{fmt_int(r["murid"])}</b></div>'
-            f'<div class="tt-row tt-sep"><span>Rasio murid–guru</span><b style="color:{warna_rasio}">{fmt_dec(r[COL_RASIO])} : 1</b></div>'
-            f"</div></div>",
+            f"{info_box_html}"
+            f"</div>",
             unsafe_allow_html=True,
         )
 
